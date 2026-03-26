@@ -46,9 +46,16 @@ root.render(<StrictMode><Router /></StrictMode>);
 ```ts
 // src/index.ts
 import { serve } from "bun";
+import { fsRouter } from "bun-fs-router";
 import shell from "./shell.html";
 
-serve({ routes: { "/*": shell } });
+const router = fsRouter();
+
+serve({ 
+  routes: { 
+    "/*": router.getHandler(shell) 
+  } 
+});
 ```
 
 ```sh
@@ -62,15 +69,38 @@ pages/
 ├── index.tsx          →  /
 ├── settings.tsx       →  /settings
 ├── _layout.tsx        →  wraps all pages
-└── blog/
-    ├── index.tsx      →  /blog
-    ├── [slug].tsx     →  /blog/:slug
-    └── _layout.tsx    →  wraps /blog/* pages
+├── _404.tsx           →  Custom 404 Not Found page
+├── _error.tsx         →  Custom Error Boundary fallback
+└── docs/
+    └── [...slug].tsx  →  Catch-all route (/docs/a/b/c)
 ```
 
 - `_layout.tsx` — wraps child pages. Receives `{ children, params }`.
+- `_404.tsx` — rendered when no route matches.
+- `_error.tsx` — rendered when a page errors (Error Boundary).
 - `[param].tsx` — dynamic segment. Receives `{ params: { param: string } }`.
-- Files prefixed with `_` or `.` are ignored as routes.
+- `[...slug].tsx` — catch-all segment. Matches deep nested routes.
+- Files prefixed with `_` or `.` are ignored as routes (except for `_layout`, `_404`, and `_error`).
+
+## Navigation & Links
+
+For standard internal navigation without triggering a full page reload, use the `<Link>` component:
+
+```tsx
+import { Link } from "bun-fs-router";
+
+export default function Nav() {
+  return <Link href="/settings">Settings</Link>;
+}
+```
+
+For imperative / programmatic navigation, use `navigate.current()`:
+
+```tsx
+import { navigate } from "bun-fs-router";
+
+navigate.current("/settings");
+```
 
 ## Page API
 
@@ -99,43 +129,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
 Layouts nest — `pages/_layout.tsx` wraps `pages/blog/_layout.tsx` wraps the page.
 
-## Programmatic navigation
-
-```tsx
-import { navigate } from "bun-fs-router";
-
-navigate.current("/settings");
-```
-
 ## New-page HMR
 
-Adding or deleting a page is picked up automatically. Wire the watcher in your server:
-
-```ts
-import { watch, readdirSync } from "fs";
-import { join } from "path";
-
-const PAGES_DIR = join(import.meta.dir, "../pages");
-const SENTINEL = join(PAGES_DIR, ".routes.ts");
-
-function pageFiles(dir: string) {
-  return readdirSync(dir, { recursive: true })
-    .filter((f): f is string => typeof f === "string" && !f.startsWith("."))
-    .sort().join("\n");
-}
-
-let known = pageFiles(PAGES_DIR);
-watch(PAGES_DIR, { recursive: true }, (_, f) => {
-  if (!f || f.startsWith(".")) return;
-  const current = pageFiles(PAGES_DIR);
-  if (current === known) return;
-  known = current;
-  Bun.write(SENTINEL, Date.now().toString());
-});
-```
+Thanks to `fsRouter().getHandler()`, adding or deleting a page is picked up automatically! You don't need to manually wire up any file system watchers or manually invalidate route caches.
 
 ## Demo
 
 ```sh
-cd demo && bun install && bun dev
+cd demo && bun install && bun run dev
 ```
