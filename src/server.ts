@@ -1,11 +1,17 @@
 import { watch, readdirSync } from "fs";
 import { join } from "path";
 
-class FSRouterClass {
-  constructor(private options: { pagesDir?: string } = {}) {}
+interface FSRouterOptions {
+  dir?: string;
+  dirName?: string;
+  style?: "nextjs";
+  assetPrefix?: string;
+  development?: boolean;
+}
 
-  getHandler(shell: any) {
-    const pagesDir = this.options.pagesDir || join(process.cwd(), "pages");
+export class FSRouter {
+  constructor(private options: FSRouterOptions, private index: any) {
+    const pagesDir = this.options.dir || join(process.cwd(), "pages");
     const sentinel = join(pagesDir, ".routes.ts");
 
     function pageFiles(dir: string) {
@@ -18,7 +24,7 @@ class FSRouterClass {
 
     let known = pageFiles(pagesDir);
     
-    // Start watcher for hot-reloading new files only in development
+    // Start watcher for hot-reloading new files
     if (process.env.NODE_ENV !== "production") {
       try {
         watch(pagesDir, { recursive: true }, (_, f) => {
@@ -32,12 +38,9 @@ class FSRouterClass {
         console.warn("FSRouter: File watcher could not be started", e);
       }
     }
-
-    // Return the shell directly, as Bun's routing will handle serving it
-    return shell;
   }
-}
 
-export function fsRouter(options?: { pagesDir?: string }) {
-  return new FSRouterClass(options);
+  get handler() {
+    return this.index;
+  }
 }

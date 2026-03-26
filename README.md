@@ -46,14 +46,14 @@ root.render(<StrictMode><Router /></StrictMode>);
 ```ts
 // src/index.ts
 import { serve } from "bun";
-import { fsRouter } from "bun-fs-router";
+import { FSRouter } from "bun-fs-router";
 import shell from "./shell.html";
 
-const router = fsRouter();
+const router = new FSRouter({ dir: import.meta.dir + "/pages" }, shell);
 
 serve({ 
   routes: { 
-    "/*": router.getHandler(shell) 
+    "/*": router.handler 
   } 
 });
 ```
