@@ -11,10 +11,11 @@ function scanPages(dir: string, base = ""): { pattern: string; file: string }[] 
     const fullPath = join(dir, entry);
     if (statSync(fullPath).isDirectory()) {
       results.push(...scanPages(fullPath, base + "/" + entry));
-    } else if (EXTENSIONS.includes(extname(entry)) && !entry.startsWith("_") && !entry.startsWith(".")) {
+    } else if (EXTENSIONS.includes(extname(entry)) && (!entry.startsWith("_") || entry.match(/^_404|^_error/)) && !entry.startsWith(".")) {
       const name = basename(entry, extname(entry));
       const routePart = name === "index" ? base || "/" : base + "/" + name;
-      results.push({ pattern: routePart.replace(/\[(\w+)\]/g, ":$1"), file: fullPath });
+      const pattern = routePart.replace(/\[\.\.\.(\w+)\]/g, "*$1").replace(/\[(\w+)\]/g, ":$1");
+      results.push({ pattern, file: fullPath });
     }
   }
   return results;
