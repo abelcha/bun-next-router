@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { Router } from "bun-fs-router";
+import Router from "../../src/router";
 
 const elem = document.getElementById("root")!;
 const root: ReturnType<typeof createRoot> = import.meta.hot.data.root ??= createRoot(elem);
