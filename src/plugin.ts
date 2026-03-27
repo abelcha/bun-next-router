@@ -1,9 +1,9 @@
 import type { BunPlugin } from "bun";
-import { readdirSync, statSync, existsSync } from "fs";
+import { readdirSync, statSync, existsSync, mkdirSync, writeFileSync } from "fs";
 import { join, extname, basename } from "path";
 
 const EXTENSIONS = [".tsx", ".ts", ".jsx", ".js"];
-const VIRTUAL_ID = "bun-fs-router";
+const VIRTUAL_ID = "bun-fs-router:virtual";
 
 function scanPages(dir: string, base = ""): { pattern: string; file: string }[] {
   const results: { pattern: string; file: string }[] = [];
@@ -36,20 +36,35 @@ function scanLayouts(dir: string, base = ""): { prefix: string; file: string }[]
   return results;
 }
 
+function scanDirs(dir: string): string[] {
+  const results = [dir];
+  for (const entry of readdirSync(dir)) {
+    const fullPath = join(dir, entry);
+    if (statSync(fullPath).isDirectory()) {
+      results.push(...scanDirs(fullPath));
+    }
+  }
+  return results;
+}
+
 export function fsRouterPlugin(pagesDir = join(process.cwd(), "pages")): BunPlugin {
   return {
     name: "bun-fs-router",
     setup(build) {
-      build.onResolve({ filter: new RegExp(`^${VIRTUAL_ID}$`) }, () => ({
+      build.onResolve({ filter: /^bun-fs-router:virtual$/ }, () => ({
         path: VIRTUAL_ID,
-        namespace: "bun-fs-router",
+        namespace: "fs-router-virtual",
       }));
 
-      build.onLoad({ filter: /.*/, namespace: "bun-fs-router" }, () => {
+      build.onLoad({ filter: /.*/, namespace: "fs-router-virtual" }, () => {
+        mkdirSync(pagesDir, { recursive: true });
         const routes = scanPages(pagesDir);
         const layouts = scanLayouts(pagesDir);
 
         const sentinel = join(pagesDir, ".routes.ts");
+        if (!existsSync(sentinel)) {
+          writeFileSync(sentinel, "// route graph change sentinel\n");
+        }
         const sentinelImport = `import ${JSON.stringify(sentinel)};`;
 
         const pageImports = routes
@@ -79,6 +94,12 @@ export function fsRouterPlugin(pagesDir = join(process.cwd(), "pages")): BunPlug
 
         return {
           loader: "js",
+          watchDirs: scanDirs(pagesDir),
+          watchFiles: [
+            sentinel,
+            ...routes.map((route) => route.file),
+            ...layouts.map((layout) => layout.file),
+          ],
           contents: `
 ${sentinelImport}
 ${pageImports}
